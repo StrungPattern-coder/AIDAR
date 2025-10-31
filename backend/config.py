@@ -32,7 +32,7 @@ class Config:
     MODEL_CACHE_DIR = os.getenv('MODEL_CACHE_DIR', 'models')
     
     # CORS Configuration
-    CORS_ORIGINS = os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',')
+    CORS_ORIGINS = os.getenv('CORS_ORIGINS', 'http://localhost:3000,http://localhost:3001').split(',')
     
     # Clustering Configuration
     CLUSTER_RADIUS_KM = 2.0  # Incidents within 2km will be clustered together

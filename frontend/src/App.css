@@ -42,28 +42,36 @@ body {
 .nav-links {
   display: flex;
   gap: 10px;
+  align-items: center;
 }
 
-.nav-links button {
+.nav-link {
   padding: 10px 20px;
-  border: none;
-  background: transparent;
+  text-decoration: none;
   color: #666;
   font-size: 1rem;
   font-weight: 600;
-  cursor: pointer;
   border-radius: 6px;
   transition: all 0.3s;
+  display: inline-block;
 }
 
-.nav-links button:hover {
+.nav-link:hover {
   background: #f5f5f5;
   color: #333;
 }
 
-.nav-links button.active {
+.nav-link.official-login {
   background: #dc3545;
   color: white;
+  padding: 10px 24px;
+  box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+}
+
+.nav-link.official-login:hover {
+  background: #c82333;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(220, 53, 69, 0.4);
 }
 
 /* Main Content */

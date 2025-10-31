@@ -3,9 +3,10 @@
  * Real-time incident monitoring dashboard for officials
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, Circle } from 'react-leaflet';
 import L from 'leaflet';
-import { getIncidents, getIncidentStats, getHotspots, updateIncidentStatus } from '../services/api';
+import { getIncidents, getIncidentStats, getHotspots, updateIncidentStatus, logout } from '../services/api';
 import './Dashboard.css';
 
 // Fix for default marker icons in Leaflet with React
@@ -33,6 +34,7 @@ const getMarkerIcon = (severity) => {
 };
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const [incidents, setIncidents] = useState([]);
   const [filteredIncidents, setFilteredIncidents] = useState([]);
   const [stats, setStats] = useState(null);
@@ -40,6 +42,31 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedIncident, setSelectedIncident] = useState(null);
+  const [user, setUser] = useState(null);
+
+  // Get user from localStorage
+  useEffect(() => {
+    const userStr = localStorage.getItem('user');
+    if (userStr) {
+      try {
+        setUser(JSON.parse(userStr));
+      } catch (e) {
+        console.error('Error parsing user data:', e);
+      }
+    }
+  }, []);
+
+  // Logout handler
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate('/login');
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Still navigate to login even on error
+      navigate('/login');
+    }
+  };
 
   // Filters
   const [filters, setFilters] = useState({
@@ -48,12 +75,30 @@ const Dashboard = () => {
     severity: '',
   });
 
-  // Map settings
-  const mapCenter = [
+  // Map settings with user's current location
+  const [mapCenter, setMapCenter] = useState([
     parseFloat(process.env.REACT_APP_MAP_CENTER_LAT) || 40.7580,
     parseFloat(process.env.REACT_APP_MAP_CENTER_LON) || -73.9855,
-  ];
+  ]);
   const mapZoom = parseInt(process.env.REACT_APP_MAP_ZOOM) || 12;
+
+  // Get user's current location for map centering
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setMapCenter([
+            position.coords.latitude,
+            position.coords.longitude,
+          ]);
+        },
+        (error) => {
+          console.warn('Geolocation error:', error.message);
+          // Keep default location if geolocation fails or is denied
+        }
+      );
+    }
+  }, []);
 
   // Fetch data
   const fetchData = useCallback(async () => {
@@ -131,8 +176,24 @@ const Dashboard = () => {
   return (
     <div className="dashboard-container">
       <header className="dashboard-header">
-        <h1>🚨 AIDAR Dashboard</h1>
-        <p>Real-time Emergency Monitoring</p>
+        <div className="header-left">
+          <h1>🚨 AIDAR Dashboard</h1>
+          <p>Real-time Emergency Monitoring</p>
+        </div>
+        <div className="header-right">
+          {user && (
+            <div className="user-info">
+              <div className="user-details">
+                <span className="user-name">{user.full_name}</span>
+                <span className="user-role">{user.role}</span>
+                {user.department && <span className="user-dept">{user.department}</span>}
+              </div>
+              <button onClick={handleLogout} className="btn-logout">
+                <span>🚪</span> Logout
+              </button>
+            </div>
+          )}
+        </div>
       </header>
 
       {error && <div className="error-banner">{error}</div>}
@@ -196,7 +257,12 @@ const Dashboard = () => {
 
       {/* Map */}
       <div className="map-container">
-        <MapContainer center={mapCenter} zoom={mapZoom} style={{ height: '500px', width: '100%' }}>
+        <MapContainer 
+          key={`${mapCenter[0]}-${mapCenter[1]}`}
+          center={mapCenter} 
+          zoom={mapZoom} 
+          style={{ height: '500px', width: '100%' }}
+        >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

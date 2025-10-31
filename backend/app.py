@@ -9,6 +9,7 @@ from flask_cors import CORS
 from config import config
 from models import db
 from routes import report_bp, dashboard_bp
+from routes.auth import auth_bp
 
 
 def create_app(config_name='development'):
@@ -42,6 +43,7 @@ def create_app(config_name='development'):
     # Register blueprints with API prefix
     app.register_blueprint(report_bp, url_prefix='/api')
     app.register_blueprint(dashboard_bp, url_prefix='/api')
+    app.register_blueprint(auth_bp, url_prefix='/api/auth')
     
     # Create database tables
     with app.app_context():
@@ -57,6 +59,13 @@ def create_app(config_name='development'):
             'version': '1.0.0',
             'description': 'AI-Powered Instant Disaster Assistance & Response',
             'endpoints': {
+                'auth': {
+                    'login': 'POST /api/auth/login',
+                    'register': 'POST /api/auth/register',
+                    'verify': 'GET /api/auth/verify',
+                    'logout': 'POST /api/auth/logout',
+                    'me': 'GET /api/auth/me'
+                },
                 'report': {
                     'submit': 'POST /api/report',
                     'get': 'GET /api/report/<id>',

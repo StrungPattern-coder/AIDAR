@@ -4,6 +4,10 @@ Flask-CORS==4.0.0
 Flask-SQLAlchemy==3.1.1
 python-dotenv==1.0.0
 
+# Authentication and Security
+PyJWT==2.8.0
+bcrypt==4.1.2
+
 # Database (psycopg2-binary for production PostgreSQL - install manually if needed)
 # For Python 3.13+, use: pip install psycopg[binary]>=3.1.0
 # psycopg2-binary==2.9.9  # Only works with Python < 3.13

@@ -2,70 +2,108 @@
 Database models for AIDAR system.
 Defines the Incident model and related database schema.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask_sqlalchemy import SQLAlchemy
+import bcrypt
+import jwt
+import os
 
 db = SQLAlchemy()
 
 
-class Incident(db.Model):
+class User(db.Model):
     """
-    Incident model representing an emergency report.
+    User model for government/emergency officials.
+    """
     
-    Attributes:
-        id: Primary key
-        description: Citizen's report text
-        category: AI-classified type (Fire, Flood, Medical, Accident, Collapse, Other)
-        severity: AI-determined severity (High, Medium, Low)
-        summary: AI-generated summary
-        latitude: GPS latitude coordinate
-        longitude: GPS longitude coordinate
-        image_url: Path to uploaded image/video (optional)
-        phone: Contact phone number (optional)
-        status: Current status (Pending, In Progress, Resolved)
-        cluster_id: ID of incident cluster for hotspot detection
-        timestamp: When the report was created
-        updated_at: When the report was last updated
-    """
+    __tablename__ = 'users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    full_name = db.Column(db.String(120), nullable=False)
+    department = db.Column(db.String(100), nullable=True)
+    role = db.Column(db.String(20), nullable=False, default='operator')
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    last_login = db.Column(db.DateTime, nullable=True)
+    
+    def __repr__(self):
+        return f'<User {self.username} - {self.role}>'
+    
+    def set_password(self, password):
+        self.password_hash = bcrypt.hashpw(
+            password.encode('utf-8'),
+            bcrypt.gensalt()
+        ).decode('utf-8')
+    
+    def check_password(self, password):
+        return bcrypt.checkpw(
+            password.encode('utf-8'),
+            self.password_hash.encode('utf-8')
+        )
+    
+    def generate_token(self, expires_in=86400):
+        payload = {
+            'user_id': self.id,
+            'username': self.username,
+            'role': self.role,
+            'exp': datetime.utcnow() + timedelta(seconds=expires_in)
+        }
+        secret_key = os.environ.get('JWT_SECRET_KEY', 'dev-secret-key-change-in-production')
+        return jwt.encode(payload, secret_key, algorithm='HS256')
+    
+    @staticmethod
+    def verify_token(token):
+        try:
+            secret_key = os.environ.get('JWT_SECRET_KEY', 'dev-secret-key-change-in-production')
+            payload = jwt.decode(token, secret_key, algorithms=['HS256'])
+            return payload
+        except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
+            return None
+    
+    def to_dict(self, include_sensitive=False):
+        return {
+            'id': self.id,
+            'username': self.username,
+            'email': self.email,
+            'full_name': self.full_name,
+            'department': self.department,
+            'role': self.role,
+            'is_active': self.is_active,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'last_login': self.last_login.isoformat() if self.last_login else None
+        }
+    
+    @staticmethod
+    def get_valid_roles():
+        return ['admin', 'operator', 'viewer']
+
+
+class Incident(db.Model):
+    """Incident model representing an emergency report."""
     
     __tablename__ = 'incidents'
     
-    # Primary key
     id = db.Column(db.Integer, primary_key=True)
-    
-    # Report content
     description = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(50), nullable=False, default='Other')
     severity = db.Column(db.String(20), nullable=False, default='Medium')
     summary = db.Column(db.Text, nullable=True)
-    
-    # Location data
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
-    
-    # Optional media and contact
     image_url = db.Column(db.String(255), nullable=True)
     phone = db.Column(db.String(20), nullable=True)
-    
-    # Status tracking
     status = db.Column(db.String(20), nullable=False, default='Pending')
     cluster_id = db.Column(db.Integer, nullable=True)
-    
-    # Timestamps
     timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     def __repr__(self):
-        """String representation of Incident."""
         return f'<Incident {self.id}: {self.category} - {self.severity}>'
     
     def to_dict(self):
-        """
-        Convert incident to dictionary for JSON serialization.
-        
-        Returns:
-            dict: Dictionary representation of the incident
-        """
         return {
             'id': self.id,
             'description': self.description,
@@ -84,33 +122,19 @@ class Incident(db.Model):
     
     @staticmethod
     def get_valid_categories():
-        """Return list of valid incident categories."""
         return ['Fire', 'Flood', 'Medical', 'Accident', 'Collapse', 'Other']
     
     @staticmethod
     def get_valid_severities():
-        """Return list of valid severity levels."""
         return ['High', 'Medium', 'Low']
     
     @staticmethod
     def get_valid_statuses():
-        """Return list of valid status values."""
         return ['Pending', 'In Progress', 'Resolved']
 
 
 class IncidentCluster(db.Model):
-    """
-    Model representing a cluster of nearby incidents (hotspot).
-    
-    Attributes:
-        id: Primary key
-        center_lat: Center latitude of the cluster
-        center_lon: Center longitude of the cluster
-        incident_count: Number of incidents in this cluster
-        severity: Highest severity in the cluster
-        summary: Combined summary of cluster incidents
-        timestamp: When the cluster was created
-    """
+    """Model representing a cluster of nearby incidents (hotspot)."""
     
     __tablename__ = 'incident_clusters'
     
@@ -123,7 +147,6 @@ class IncidentCluster(db.Model):
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
     
     def to_dict(self):
-        """Convert cluster to dictionary for JSON serialization."""
         return {
             'id': self.id,
             'center_lat': self.center_lat,

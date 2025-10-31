@@ -8,13 +8,15 @@ from sqlalchemy import and_, or_
 from models import db, Incident
 from ai.cluster import find_hotspots, assign_clusters_to_incidents
 from config import Config
+from routes.auth import token_required
 
 # Create blueprint
 dashboard_bp = Blueprint('dashboard', __name__)
 
 
 @dashboard_bp.route('/incidents', methods=['GET'])
-def get_incidents():
+@token_required
+def get_incidents(user):
     """
     Get all incidents with optional filtering.
     
@@ -75,7 +77,8 @@ def get_incidents():
 
 
 @dashboard_bp.route('/incidents/<int:incident_id>', methods=['PATCH'])
-def update_incident_status(incident_id):
+@token_required
+def update_incident_status(user, incident_id):
     """
     Update the status of an incident.
     
@@ -128,7 +131,8 @@ def update_incident_status(incident_id):
 
 
 @dashboard_bp.route('/incidents/stats', methods=['GET'])
-def get_incident_stats():
+@token_required
+def get_incident_stats(user):
     """
     Get statistics about incidents.
     
@@ -180,7 +184,8 @@ def get_incident_stats():
 
 
 @dashboard_bp.route('/hotspots', methods=['GET'])
-def get_hotspots():
+@token_required
+def get_hotspots(user):
     """
     Get incident hotspots (clusters of nearby incidents).
     
@@ -243,7 +248,8 @@ def get_hotspots():
 
 
 @dashboard_bp.route('/incidents/update-clusters', methods=['POST'])
-def update_incident_clusters():
+@token_required
+def update_incident_clusters(user):
     """
     Update cluster IDs for all pending incidents.
     

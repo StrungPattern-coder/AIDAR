@@ -109,6 +109,20 @@ def detect_severity(description: str) -> str:
     text = description.lower().strip()
     original_text = description.strip()
     
+    # Check for vague/invalid reports (too short or generic)
+    word_count = len(text.split())
+    if word_count <= 2:
+        # Very short description - likely not a real emergency
+        # Unless it contains critical keywords
+        has_critical = any(keyword in text for keyword in ['fire', 'dying', 'dead', 'drowning', 'trapped', 'bleeding'])
+        if not has_critical:
+            return 'Low'
+    
+    # Check for generic/vague descriptions
+    generic_phrases = ['help', 'please', 'need help', 'assistance', 'hi', 'hello', 'test']
+    if text in generic_phrases or (word_count <= 3 and text in ' '.join(generic_phrases)):
+        return 'Low'
+    
     # Calculate severity scores
     critical_score = 0
     high_score = 0
@@ -210,12 +224,16 @@ def detect_severity(description: str) -> str:
     # Calculate net score
     net_score = (critical_score * 2) + high_score - low_score
     
+    # If description is very short (< 5 words) and has low net score, classify as Low
+    if word_count < 5 and net_score < 6:
+        return 'Low'
+    
     # More aggressive High severity detection
     if net_score >= 8:
         return 'High'
     elif net_score >= 4 and low_score == 0:
         return 'High'  # If no low indicators and moderate high score
-    elif net_score <= -4:
+    elif net_score <= -4 or (net_score <= 0 and word_count < 5):
         return 'Low'
     else:
         return 'Medium'
